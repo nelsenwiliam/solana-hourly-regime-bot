@@ -125,7 +125,12 @@ def on_batch(state, batch):
         want = target.get(s, 0.0) * equity
         if value > want + band and value > 0:
             sell_value = value - want
+            # Skip dust trims below the venue minimum (a rejected order
+            # wastes the bar); a full exit still goes out regardless.
+            if want > 0 and sell_value < min_notional:
+                continue
             qty = held.qty if want <= 0 else int(held.qty * sell_value / value)
+            qty = min(qty, held.qty)
             if qty > 0:
                 orders.append({"side": "sell", "symbol": s, "qty": qty,
                                "max_slippage_bps": MAX_SLIPPAGE_BPS})
